@@ -1,80 +1,37 @@
-AI Service API Reference
+# AI service API reference
 
-Overview
+Start the service with `npm run dev:ai` from the repository root. See the [AI service README](../../ai_service/README.md) for configuration.
 
-The AI Mentor AI Service is a FastAPI application responsible for generating lesson scripts, narration audio, lesson videos, subtitles, transcripts, syllabi, quizzes, flashcards, code explanations, and assistant responses.
+## Authentication and schemas
 
-The service exposes HTTP API endpoints for the AI Mentor application.
+The development server listens at `http://127.0.0.1:8000`. Use [Swagger UI](http://127.0.0.1:8000/docs), [ReDoc](http://127.0.0.1:8000/redoc), or the [OpenAPI schema](http://127.0.0.1:8000/openapi.json) to inspect parameters, JSON fields and response models.
 
-Base URL
+The OAuth middleware protects these documentation URLs, the file mounts and all API routes except `GET /` and preflight requests. Send `Authorization: Bearer <access-token>` with the configured scope (default `ai:access`). The middleware runs before route handling, so check it alongside the generated schema. Missing or invalid tokens return 401, insufficient scope returns 403, and missing OAuth configuration or an unavailable identity provider can return 503.
 
-For local development:
+Server-side callers must also supply `X-Service-Key` for `/assistant/chat` and `/chunk-text`. Keep this credential on the server.
 
-"http://127.0.0.1:8000"
+## HTTP endpoints
 
-Interactive API Documentation
+| Method | Route                    | Purpose                                                       |
+| ------ | ------------------------ | ------------------------------------------------------------- |
+| GET    | `/`                      | Confirm the application responds without testing dependencies |
+| GET    | `/voices`                | List available narration voices                               |
+| POST   | `/generate-syllabus`     | Generate modules and lessons                                  |
+| POST   | `/generate-quiz`         | Create multiple-choice questions                              |
+| POST   | `/generate-flashcards`   | Generate study cards                                          |
+| POST   | `/explain-code`          | Explain, debug or optimize code                               |
+| POST   | `/generate`              | Queue lesson generation                                       |
+| GET    | `/status/{job_id}`       | Retrieve generation status                                    |
+| GET    | `/transcript/{filename}` | Retrieve transcript content                                   |
+| POST   | `/generate-summary`      | Summarize a transcript                                        |
+| POST   | `/assistant/chat`        | Generate an assistant response                                |
+| POST   | `/chunk-text`            | Split text into chunks with document metadata                 |
 
-FastAPI automatically generates interactive API documentation.
+## Static file mounts
 
-- Swagger UI: "http://127.0.0.1:8000/docs" (http://127.0.0.1:8000/docs)
-- ReDoc: "http://127.0.0.1:8000/redoc" (http://127.0.0.1:8000/redoc)
-- OpenAPI JSON: "http://127.0.0.1:8000/openapi.json" (http://127.0.0.1:8000/openapi.json)
+| Method | Route                           | Purpose                               |
+| ------ | ------------------------------- | ------------------------------------- |
+| GET    | `/video-stream/{filename}`      | Access local video and subtitle files |
+| GET    | `/transcript-stream/{filename}` | Access a local transcript file        |
 
-Source of Truth
-
-The generated FastAPI OpenAPI schema is the source of truth for the API.
-
-Use "/openapi.json" to verify the current endpoint paths, HTTP methods, request parameters, response schemas, and security requirements.
-
-This document provides a human-readable index and links to the generated API documentation. It should not replace the generated OpenAPI schema.
-
-API Endpoints
-
-The following endpoints are registered through the API v1 router.
-
-Method| Endpoint| Purpose
-GET| "/"| Basic service readiness response
-GET| "/voices"| Retrieve available narration voices
-POST| "/generate-syllabus"| Generate a structured course syllabus
-POST| "/generate-quiz"| Generate a multiple-choice quiz
-POST| "/generate-flashcards"| Generate study flashcards
-POST| "/explain-code"| Explain, debug, or optimize code
-POST| "/generate"| Queue lesson generation
-GET| "/status/{job_id}"| Retrieve generation job status
-GET| "/transcript/{filename}"| Retrieve a generated transcript
-POST| "/generate-summary"| Generate a summary
-POST| "/assistant/chat"| Generate an AI assistant response
-
-Authentication: The "/assistant/chat" endpoint requires service-key verification.
-
-Static File Routes
-
-The application also mounts the following static file routes:
-
-Method| Route| Purpose
-GET| "/video-stream/{filename}"| Serve a locally generated video
-GET| "/transcript-stream/{filename}"| Serve a local transcript file
-
-Endpoint Documentation Links
-
-- "Swagger UI – Interactive API Explorer" (http://127.0.0.1:8000/docs)
-- "ReDoc – API Reference" (http://127.0.0.1:8000/redoc)
-- "OpenAPI JSON Schema" (http://127.0.0.1:8000/openapi.json)
-
-These local links are available when the AI service is running.
-
-Request and Response Schemas
-
-Refer to the generated OpenAPI documentation for the latest request parameters, validation rules, response models, and error responses.
-
-Running the AI Service
-
-From the repository root, run:
-
-npm run dev:ai
-
-The service runs locally at:
-
-"http://127.0.0.1:8000"
-
-For additional setup and configuration instructions, see the "AI Service README" (../../ai_service/README.md).
+File availability depends on generation and cleanup. A local file may no longer be available after upload.
