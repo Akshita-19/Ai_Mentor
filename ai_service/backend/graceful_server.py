@@ -1,3 +1,5 @@
+import os
+
 from uvicorn import Config
 from uvicorn.server import Server
 
@@ -16,10 +18,14 @@ def main():
     config = Config(
         "backend.main:app",
         host="127.0.0.1",
-        port=8000,
+        port=int(os.environ.get("AI_SERVICE_PORT", "8000")),
         timeout_graceful_shutdown=30,
     )
-    GracefulServer(config).run()
+    try:
+        GracefulServer(config).run()
+    except KeyboardInterrupt:
+        # Uvicorn re-raises SIGINT after completing the shutdown lifecycle.
+        return
 
 
 if __name__ == "__main__":
