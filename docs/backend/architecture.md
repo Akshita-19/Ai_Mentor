@@ -727,15 +727,9 @@ http://localhost:5000
 
 ---
 
-# Database Synchronization
+# Database migrations
 
-Sequelize synchronizes models during startup.
-
-Responsibilities:
-
-- Create missing tables
-- Alter schema
-- Maintain relationships
+Run `npm run db:migrate` once from the project root before starting either API. Review the [migration guide](database-migrations.md) for ownership, upgrades and rollback limits.
 
 ---
 
@@ -818,4 +812,4 @@ The AI Mentor backend is a modular and scalable Node.js API designed to support:
 
 ## Related Documentation
 
-- [Current AI Assistant Flow (Baseline)](../docs/rag/CURRENT_ASSISTANT_FLOW.md)
+- [Current AI Assistant Flow (Baseline)](../ai_service/rag/assistant-flow.md)

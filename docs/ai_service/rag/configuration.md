@@ -98,8 +98,8 @@ GRANT statements.
 
 ## 5. References
 
-- [Environment Variable Reference](../ENVIRONMENT.md)
-- [Initial Setup Guide](../../initalSetup.md)
+- [Environment Variable Reference](../../getting-started/environment.md)
+- [Initial Setup Guide](../../getting-started/installation.md)
 - AI Service example: `ai_service/backend/.env.example`
 - User API example: `backend/.env.example`
 - Admin API example: `backendAdmin/.env.example`

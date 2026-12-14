@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 from typing import Any
+from backend.config import FFMPEG_TIMEOUT_SECONDS
 import edge_tts
 from PIL import Image, ImageDraw, ImageFont
 
@@ -33,7 +34,7 @@ def check_ffmpeg() -> None:
     try:
         subprocess.run(
             ["ffmpeg", "-version"],
-            check=True,
+            check=True, timeout=10,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
@@ -161,7 +162,19 @@ async def run_ffmpeg_command(args: list[str]) -> tuple[int, str]:
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
     )
-    _stdout, stderr = await process.communicate()
+    try:
+        _stdout, stderr = await asyncio.wait_for(
+            process.communicate(), timeout=FFMPEG_TIMEOUT_SECONDS
+        )
+    except (TimeoutError, asyncio.CancelledError):
+        # A cancelled communicate() does not stop the external encoder.
+        if process.returncode is None:
+            try:
+                process.kill()
+            except ProcessLookupError:
+                pass
+        await process.communicate()
+        raise
     error_message = stderr.decode(errors="replace") if stderr else ""
     return process.returncode, error_message
 

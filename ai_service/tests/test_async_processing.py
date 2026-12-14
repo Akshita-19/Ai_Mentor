@@ -173,8 +173,7 @@ def test_did_video_is_normalized_before_delivery():
 
     with patch.object(api.gemini_client.models, "generate_content", return_value=mock_gemini_resp), \
          patch("api.generate_tts", new_callable=AsyncMock), \
-        patch("api.os.replace"), \
-         patch("api.apply_ai_disclosure_watermark", new_callable=AsyncMock), \
+         patch("api.apply_ai_disclosure_watermark", new_callable=AsyncMock) as disclosure, \
          patch("api.create_avatar_video", return_value="https://example.test/avatar.mp4") as mock_avatar, \
          patch("os.replace") as replace_file, \
          patch("api.requests.get", return_value=mock_response), \
@@ -188,7 +187,16 @@ def test_did_video_is_normalized_before_delivery():
 
     mock_avatar.assert_awaited_once()
     mock_response.iter_content.assert_called_once_with(chunk_size=64 * 1024)
-    replace_file.assert_called_once()
+    from pathlib import Path
+    audio_dir = Path(replace_file.call_args_list[0].args[0]).parent
+    assert audio_dir.name == "audio"
+    source = audio_dir / f"{base_filename}.avatar-source.mp4"
+    rendered = audio_dir / f"{base_filename}.mp4"
+    disclosure.assert_awaited_once_with(str(rendered))
+    assert [tuple(map(Path, call.args)) for call in replace_file.call_args_list] == [
+        (Path(f"{source}.part"), source),
+        (rendered, audio_dir.parent / "video" / rendered.name),
+    ]
     mock_exec.assert_called_once()
     args = mock_exec.call_args.args
     assert args[0] == "ffmpeg"

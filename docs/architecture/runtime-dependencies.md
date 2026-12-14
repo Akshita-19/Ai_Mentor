@@ -83,7 +83,7 @@ Some applications need tools or services outside the repository. Make sure the r
 | ----------------- | ---------------------- | --------------------------------------------------------- |
 | PostgreSQL / Neon | User API and Admin API | Stores application data through Sequelize.                |
 | Redis             | User API               | Used by BullMQ to manage video-generation jobs.           |
-| Python 3.10+      | AI service             | Runs the Python-based AI application.                     |
+| Python 3.11       | AI service             | Runs the Python-based AI application.                     |
 | FFmpeg            | AI service             | Processes videos and combines generated audio with video. |
 | FFprobe           | AI service             | Reads video metadata during processing.                   |
 | Gemini API        | AI service             | Provides AI-powered content generation.                   |
@@ -119,7 +119,7 @@ From the repository root, run:
 npm run dev:backend
 ```
 
-The User API connects to its configured database and runs Sequelize model synchronization before listening on port `5000`.
+Run `npm run db:migrate` before starting either API. The User API verifies the database connection before listening on port `5000`.
 
 ### 3. Start the Admin API
 
@@ -157,8 +157,6 @@ npm run dev:frontend-admin
 
 These frontend-only commands check whether their matching API is available before starting the frontend.
 
-**Note:** Starting the APIs before the frontends is recommended because the frontends need their respective APIs for application features. The combined development commands do not wait for API readiness before starting the frontends.
-
 ## 4. Using the Root Development Runner
 
 The root development runner starts the applications selected by the command.
@@ -172,13 +170,11 @@ The root development runner starts the applications selected by the command.
 - `npm run dev:frontend-admin` checks the Admin API before starting the admin frontend.
 - `npm run dev:ai` starts only the Python AI service.
 
-For combined commands such as `npm run dev`, `npm run dev:user`, and `npm run dev:admin`, the selected applications are started without waiting for the APIs to become ready.
-
-The frontend-only commands are different: they check the matching API before starting the frontend.
+The runner waits for a successful readiness check from each selected API before starting the matching frontend.
 
 The runner also checks whether an application is already available and can reuse an existing service instead of starting another instance.
 
-**Important:** The runner's availability check does not confirm that the database is ready. Use the API readiness endpoint to check database connectivity.
+The API readiness endpoint checks database connectivity. It does not verify migrations or third-party integrations.
 
 Press `Ctrl + C` to stop the processes started by that runner. Services that were already running before the runner started are not stopped by it.
 
@@ -236,7 +232,7 @@ The frontend communicates with the User API rather than sending video-generation
 Use this checklist when setting up the project:
 
 - [ ] Node.js and npm are installed.
-- [ ] Python 3.10+ is installed.
+- [ ] Python 3.11 is installed.
 - [ ] FFmpeg is installed and available in the terminal.
 - [ ] PostgreSQL or Neon is configured for both APIs.
 - [ ] Redis is running if you need video generation.
@@ -246,6 +242,6 @@ Use this checklist when setting up the project:
 - [ ] Check that both API database configurations point to the intended databases. Do not assume they automatically share the same database.
 - [ ] If you use the combined development commands, remember that the frontends may start before their APIs are ready.
 
-For installation steps and environment-variable setup, see [initalSetup.md](./initalSetup.md).
+For installation steps and environment-variable setup, see [docs/getting-started/installation.md](../getting-started/installation.md).
 
-For details about contributing code, see [CONTRIBUTING.md](./CONTRIBUTING.md).
+For details about contributing code, see [CONTRIBUTING.md](../../CONTRIBUTING.md).

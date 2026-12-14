@@ -1074,4 +1074,4 @@ The AI Mentor frontend is a scalable and modular React application designed to p
 
 ## Related Documentation
 
-- [Current AI Assistant Flow (Baseline)](../docs/rag/CURRENT_ASSISTANT_FLOW.md)
+- [Current AI Assistant Flow (Baseline)](../ai_service/rag/assistant-flow.md)

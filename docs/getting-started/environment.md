@@ -43,7 +43,8 @@ Do not commit real `.env` files or expose credentials in source code.
 | Variable                     | Purpose                                            | Requirement                          |
 | ---------------------------- | -------------------------------------------------- | ------------------------------------ |
 | `PORT`                       | Backend server port; default is 5000               | Optional                             |
-| `NEON_DATABASE_URL`          | PostgreSQL/Neon connection URL                     | Required                             |
+| `NEON_DATABASE_URL`          | PostgreSQL/Neon connection URL                     | Optional with local DB settings      |
+| `AI_SERVICE_KEY`             | Shared key sent with the OAuth token               | Required for AI calls                |
 | `JWT_SECRET`                 | Authentication token signing secret                | Required                             |
 | `FRONTEND_URL`               | Student frontend origin for CORS                   | Required                             |
 | `AI_SERVICE_URL`             | AI service address                                 | Feature-dependent                    |
@@ -216,169 +217,13 @@ Use the same database URL for both backend services when they are intended to sh
 
 The Admin Backend's local PostgreSQL fallback is available when Neon is not configured.
 
-## 5. System Prerequisites
+## Additional configuration
 
-The following tools are needed for the complete development setup:
-
-| Tool               | Recommended Version / Requirement                                            | Purpose                      |
-| ------------------ | ---------------------------------------------------------------------------- | ---------------------------- |
-| Node.js            | 20.19+ or 22.12+                                                             | Node services and Vite       |
-| npm                | Bundled with Node.js                                                         | Dependency installation      |
-| Python             | 3.11                                                                         | AI service and tests         |
-| FFmpeg             | Installed and available in PATH                                              | AI audio/video processing    |
-| Git                | Recent version                                                               | Source control               |
-| PostgreSQL or Neon | Working database connection                                                  | Backend persistence          |
-| Redis or Memurai   | Required for queued video jobs; other Redis features depend on configuration | Job queues and rate limiting |
-
-The CI workflow uses Node.js 20 and Python 3.11.
-
-The root installer checks that Node.js, npm, Python, and FFmpeg are available. It does not enforce exact version numbers.
-
-## 6. Dependency Installation
-
-The repository contains five npm projects:
-
-- Root project
-- Student Backend
-- Student Frontend
-- Admin Backend
-- Admin Frontend
-
-The AI service has a separate Python requirements file.
-
-### Complete setup
-
-From the repository root:
-
-```bash
-npm run setup
-```
-
-This script:
-
-1. Checks required development tools.
-2. Installs npm dependencies for the root and four application projects.
-3. Creates or reuses the AI service virtual environment.
-4. Installs Python packages from `ai_service/backend/requirements.txt`.
-5. Validates the AI service environment and Gemini key.
-6. Checks required Python imports.
-
-The setup script expects the AI environment file at:
-
-`ai_service/backend/.env`
-
-and requires a valid `GEMINI_API_KEY`.
-
-### AI-only setup
-
-```bash
-npm run setup:ai
-```
-
-This installs the AI service Python dependencies without installing all npm projects.
-
-The installer still checks its required system tools.
-
-## 7. Running Services
-
-Run commands from the repository root.
-
-### Start all services
-
-```bash
-npm run dev
-```
-
-### Start individual services
-
-| Command                      | Service          |
-| ---------------------------- | ---------------- |
-| `npm run dev:backend`        | Student Backend  |
-| `npm run dev:frontend`       | Student Frontend |
-| `npm run dev:backend-admin`  | Admin Backend    |
-| `npm run dev:frontend-admin` | Admin Frontend   |
-| `npm run dev:ai`             | AI Service       |
-
-### Start application groups
-
-Start all five services:
-
-```bash
-npm run dev
-```
-
-Start both Admin services:
-
-```bash
-npm run dev:admin
-```
-
-There is no separate student-only group command. To start student services individually, use `npm run dev:backend` and `npm run dev:frontend`.
-
-### Default service URLs
-
-| Service          | URL                     |
-| ---------------- | ----------------------- |
-| Student Backend  | `http://localhost:5000` |
-| Student Frontend | `http://localhost:5173` |
-| Admin Backend    | `http://localhost:5001` |
-| Admin Frontend   | `http://localhost:5174` |
-| AI Service       | `http://127.0.0.1:8000` |
-
-Backend health endpoints:
-
-- Student Backend: `http://localhost:5000/health`
-- Admin Backend: `http://localhost:5001/health`
-- AI Service: `http://127.0.0.1:8000/`
-
-## 8. Dependency and Startup Matrix
-
-| Service          | Node.js                     | Python | Database | Redis                          | FFmpeg                        | External API            |
-| ---------------- | --------------------------- | ------ | -------- | ------------------------------ | ----------------------------- | ----------------------- |
-| Student Backend  | Yes                         | No     | Required | Feature-dependent              | No                            | Feature-dependent       |
-| Student Frontend | Yes                         | No     | No       | No                             | No                            | Firebase                |
-| Admin Backend    | Yes                         | No     | Required | No                             | No                            | AI service for syllabus |
-| Admin Frontend   | Yes                         | No     | No       | No                             | No                            | Admin Backend           |
-| AI Service       | No for standalone execution | Yes    | No       | Required for queued video jobs | Required for media processing | Gemini                  |
-
-The root installer requires Node.js, npm, Python, and FFmpeg for the complete setup workflow.
-
-The installer does not create a PostgreSQL database or verify database connectivity. Configure and verify the database separately.
-
-## 9. Minimum Working Configuration
-
-For local development, configure the following before starting the relevant services:
-
-| Service          | Minimum configuration                                               |
-| ---------------- | ------------------------------------------------------------------- |
-| Student Backend  | Valid database URL, JWT secret, student frontend URL                |
-| Student Frontend | Backend URL and all six Firebase Web configuration values           |
-| Admin Backend    | Working Neon or local PostgreSQL connection and a strong JWT secret |
-| Admin Frontend   | Admin Backend URL on port 5001                                      |
-| AI Service       | Valid Gemini API key                                                |
-
-Additional integrations require their own credentials.
-
-For example, payment, email, Cloudinary, and avatar/video features may need additional configuration.
-
-The student backend supports disabling optional integrations through its documented `DISABLE_*` flags. Configure those flags explicitly when the related credentials are not available.
-
-## 10. Common Setup Issues
-
-| Problem                                        | Possible Cause                                                            | Resolution                                                                       |
-| ---------------------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `npm run setup` cannot find Node.js            | Node.js is not installed or not in PATH                                   | Install a supported Node.js version and reopen the terminal                      |
-| Python dependency installation fails           | Python or pip is unavailable                                              | Verify Python installation and virtual environment                               |
-| FFmpeg not found                               | FFmpeg is missing from PATH                                               | Install FFmpeg and verify `ffmpeg -version`                                      |
-| AI service reports missing Gemini key          | AI `.env` file is missing or key is invalid                               | Configure `ai_service/backend/.env`                                              |
-| Backend cannot connect to database             | Incorrect URL, credentials, or SSL configuration                          | Verify the database URL and SSL settings                                         |
-| Admin dashboard API requests fail              | Admin frontend points to the wrong backend port                           | Set `VITE_API_BASE_URL=http://localhost:5001`                                    |
-| Student frontend Firebase initialization fails | One or more Firebase variables are missing                                | Configure all six Firebase Web values                                            |
-| Payment configuration validation fails         | Payment credentials are missing while integration is enabled              | Configure valid keys or set the corresponding disable flag                       |
-| Email integration validation fails             | SMTP configuration is missing while email is enabled                      | Configure SMTP values or set `DISABLE_EMAIL=true`                                |
-| Cloudinary configuration validation fails      | One or more Cloudinary credentials are missing                            | Configure all three values or set `DISABLE_CLOUDINARY=true`                      |
-| Queued video jobs do not work                  | Redis or Memurai is unavailable                                           | Start a Redis-compatible service and configure its connection                    |
-| Syllabus generation fails                      | AI service URL is unavailable or the Admin Backend service key is missing | Configure `AI_SERVICE_URL` and `AI_SERVICE_KEY` in the Admin Backend environment |
+- For local development, clear `NEON_DATABASE_URL` in both APIs and set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASSWORD`. For hosted databases use a verified TLS connection. Never disable TLS verification in production.
+- See [OAuth and service keys](../ai_service/authentication.md) for credentials needed on all three servers. FastAPI needs the issuer, audience and JWKS URL even when RAG is off. RAG also needs a database connection.
+- `AI_SERVICE_VENV` selects the virtual environment directory. `AI_SERVICE_PYTHON` selects an existing interpreter and takes precedence.
+- `TEST_DB_PORT` controls the learner tests. `TEST_DATABASE_URL` enables the separate admin and Python integration tests. See [testing](../development/testing.md).
+- Set `FFMPEG_TIMEOUT_SECONDS` to a positive integer to change the 300 second timeout per encoding operation. See the five application templates for optional settings.
 
 ## 11. Security Guidelines
 
@@ -391,15 +236,3 @@ The student backend supports disabling optional integrations through its documen
 - Restrict access to service-to-service credentials.
 - Rotate credentials if they are accidentally exposed.
 - Do not include real API keys in logs, screenshots, issues, or pull requests.
-
-## 12. Related Documentation
-
-- [Initial Setup Guide](../initalSetup.md)
-- [Project README](../README.md)
-- [AI Lesson Generation Flow](./AI_LESSON_GENERATION_FLOW.md)
-- [AI Lesson Video Architecture](./AI_LESSON_VIDEO_ARCHITECTURE.md)
-- [Product Flow](./product-flow.md)
-
-For exact dependency versions, refer to each service's `package.json`, lockfile, and the AI service's `requirements.txt`.
-
-For environment variable names and safe example values, refer to the corresponding `.env.example` files.

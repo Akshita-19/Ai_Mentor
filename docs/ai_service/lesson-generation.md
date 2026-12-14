@@ -153,22 +153,22 @@ sequenceDiagram
 
 ### 3.3 Step by step
 
-| #   | Step                        | Where                                                 | Notes                                                                                                                                                                  |
-| --- | --------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Learner applies a voice     | `LearningPage.jsx`, `VoiceoverDialog` `onApply`       | Sets `selectedCelebrity`, which triggers the generation effect.                                                                                                        |
-| 2   | Saved content short-circuit | Effect in `LearningPage.jsx`                          | If `lessonData[lessonId].celebrity` equals the selection and an `aiVideoUrl` exists, no request is made.                                                               |
-| 3   | Submit                      | `getAIVideo` in `service/aiService.js`                | `POST /api/ai/generate-video`. Celebrity is sent as the first word, lowercased (`"Salman Khan"` becomes `"salman"`). 30 s deadline.                                    |
-| 4   | Gate                        | `router.post("/generate-video")`                      | `protect` then `aiVideoLimiter` then `validate(generateVideoSchema)` then `hasCourseAccess`.                                                                           |
-| 5   | Dedupe and record           | Same handler                                          | Finds or creates the `AIVideo` row (unique on course, lesson, celebrity). See [Cache behavior](#6-cache-behavior).                                                     |
-| 6   | Look up titles              | `getCourseAndLessonTitles`                            | Course and lesson titles become the AI service's `course` and `topic`. `404` if invalid.                                                                               |
-| 7   | Load preferences            | `Preferences.findOne`                                 | The requesting user's saved learning preferences (if any) travel with the job.                                                                                         |
-| 8   | Enqueue                     | `getVideoQueue().add("generate-video", ...)`          | `jobId = AIVideo.id`. Retries: 3 attempts, exponential backoff from 5 s.                                                                                               |
-| 9   | Worker kicks off generation | `processVideoJob` in `queues/videoQueue.js`           | Sets `processing`, calls AI `POST /generate`, stores the AI service's `jobId` and `text_file`. The worker finishes as soon as the AI service acknowledges.             |
-| 10  | AI pipeline                 | `process_lesson` in `ai_service/backend/api.py`       | Script (about 50 words) then edge-tts MP3, then D-ID avatar (or FFmpeg with a stock celebrity video), then VTT/SRT, then Cloudinary upload, then `job_status = ready`. |
-| 11  | Poll                        | `pollAIVideoStatus` and `GET /api/ai/status/:jobId`   | Express answers from the DB where it can, and proxies the AI service otherwise. See the status table in section 4.2.                                                   |
-| 12  | Publish                     | `publishVideo` in `LearningPage.jsx`                  | Sets the video URL, starts playback, loads the transcript.                                                                                                             |
-| 13  | Transcript                  | `fetchTranscript` and `GET /api/ai/transcript/:name`  | Express serves its DB copy or fetches from the AI service and caches it.                                                                                               |
-| 14  | Persist for next visit      | `saveLessonData` and `PUT /api/users/course-progress` | Stores `{generatedTextContent, aiVideoUrl, celebrity}` under the lesson. See caveat 5.                                                                                 |
+| #   | Step                        | Where                                                                | Notes                                                                                                                                                                  |
+| --- | --------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Learner applies a voice     | `LearningPage.jsx`, `VoiceoverDialog` `onApply`                      | Sets `selectedCelebrity`, which triggers the generation effect.                                                                                                        |
+| 2   | Saved content short-circuit | Effect in `LearningPage.jsx`                                         | If `lessonData[lessonId].celebrity` equals the selection and an `aiVideoUrl` exists, no request is made.                                                               |
+| 3   | Submit                      | `getAIVideo` in `service/aiService.js`                               | `POST /api/ai/generate-video`. Celebrity is sent as the first word, lowercased (`"Salman Khan"` becomes `"salman"`). 30 s deadline.                                    |
+| 4   | Gate                        | `router.post("/generate-video")`                                     | `protect` then `aiVideoLimiter` then `validate(generateVideoSchema)` then `hasCourseAccess`.                                                                           |
+| 5   | Dedupe and record           | Same handler                                                         | Finds or creates the `AIVideo` row (unique on course, lesson, celebrity). See [Cache behavior](#6-cache-behavior).                                                     |
+| 6   | Look up titles              | `getCourseAndLessonTitles`                                           | Course and lesson titles become the AI service's `course` and `topic`. `404` if invalid.                                                                               |
+| 7   | Load preferences            | `Preferences.findOne`                                                | The requesting user's saved learning preferences (if any) travel with the job.                                                                                         |
+| 8   | Enqueue                     | `getVideoQueue().add("generate-video", ...)`                         | `jobId = AIVideo.id`. Retries: 3 attempts, exponential backoff from 5 s.                                                                                               |
+| 9   | Worker kicks off generation | `processVideoJob` in `queues/videoQueue.js`                          | Sets `processing`, calls AI `POST /generate`, stores the AI service's `jobId` and `text_file`. The worker finishes as soon as the AI service acknowledges.             |
+| 10  | AI pipeline                 | `process_lesson` in `ai_service/backend/services/lesson_pipeline.py` | Script (about 50 words) then edge-tts MP3, then D-ID avatar (or FFmpeg with a stock celebrity video), then VTT/SRT, then Cloudinary upload, then `job_status = ready`. |
+| 11  | Poll                        | `pollAIVideoStatus` and `GET /api/ai/status/:jobId`                  | Express answers from the DB where it can, and proxies the AI service otherwise. See the status table in section 4.2.                                                   |
+| 12  | Publish                     | `publishVideo` in `LearningPage.jsx`                                 | Sets the video URL, starts playback, loads the transcript.                                                                                                             |
+| 13  | Transcript                  | `fetchTranscript` and `GET /api/ai/transcript/:name`                 | Express serves its DB copy or fetches from the AI service and caches it.                                                                                               |
+| 14  | Persist for next visit      | `saveLessonData` and `PUT /api/users/course-progress`                | Stores `{generatedTextContent, aiVideoUrl, celebrity}` under the lesson. See caveat 5.                                                                                 |
 
 ---
 
@@ -192,8 +192,7 @@ Request:
 ```
 
 `courseId` and `lessonId` accept positive integers or numeric strings. Optional `voice_id`,
-`speech_rate` and `speech_pitch` (strings) are accepted but the frontend does not send them and
-the worker does not forward them (caveat 7). `celebrity` is only checked to be non-empty here; the
+`speech_rate` and `speech_pitch` (strings) are forwarded by the worker. The cache key includes the voice variant (caveat 7). `celebrity` is only checked to be non-empty here; the
 AI service restricts it to `modi`, `owl`, `salman`, `srk` and falls back to `modi`.
 
 Responses:
@@ -230,7 +229,7 @@ Anything else is treated as `invalid_response`.
 When proxying, Express forwards the AI service's JSON and adds `jobId` (the DB id) and
 `transcript_name`. If the AI service reports `ready` with a URL, Express also updates the row to
 `completed` (`videoUrl`, `meta`, `transcriptName`). If it reports `failed`, the row becomes
-`failed`. If the AI service call is not OK, Express answers `{ "status": "processing" }`.
+`failed`. Express maps `not_found` to `failed`. A non-OK upstream response returns 502 or 503.
 
 For a local (non-Cloudinary) video, Express rewrites `local_video_url` to
 `/api/ai/video/<courseId>/<AIVideo.id>.mp4`.
@@ -275,7 +274,7 @@ Data is merged into `user.purchasedCourses[courseId].progress.lessonData[lessonI
 
 ### 4.2 User API to AI service
 
-These calls are server to server, unauthenticated, to `AI_SERVICE_URL` (default
+The Node services send an OAuth Bearer token and the shared service key to `AI_SERVICE_URL` (default
 `http://127.0.0.1:8000`).
 
 #### `POST /generate`
@@ -517,27 +516,27 @@ Every AI request depends on this chain:
 | AI service | `DID_API_KEY`, `DID_SOURCE_URL`, `DID_API_URL` (optional)          | D-ID avatar. Without them, FFmpeg fallback is used.                                              |
 
 Also required on the AI service host: **FFmpeg**. Start order for local development: Redis,
-user API, AI service, frontend. See `initalSetup.md` for details.
+user API, AI service, frontend. See `docs/getting-started/installation.md` for details.
 
 ## 11. Key files
 
-| Area                        | File                                                                                        |
-| --------------------------- | ------------------------------------------------------------------------------------------- |
-| Trigger and orchestration   | `frontend/src/pages/LearningPage.jsx` (generation effect, `publishVideo`, `saveLessonData`) |
-| Submit request              | `frontend/src/service/aiService.js` (`getAIVideo`)                                          |
-| Polling, timeouts, errors   | `frontend/src/service/aiGeneration.js`                                                      |
-| API client and 401 handling | `frontend/src/lib/api.js`                                                                   |
-| Voice picker                | `frontend/src/components/learning/VoiceoverDialog.jsx`                                      |
-| AI routes                   | `backend/routes/aiRoutes.js`                                                                |
-| Validation schema           | `backend/schemas/aiSchema.js`                                                               |
-| Auth and rate limiting      | `backend/middleware/authMiddleware.js`, `backend/middleware/rateLimiter.js`                 |
-| Queue and worker            | `backend/queues/videoQueue.js`                                                              |
-| Job and cache model         | `backend/models/AIVideo.js`                                                                 |
-| Progress persistence        | `backend/controllers/userController.js` (`updateCourseProgress`)                            |
-| AI service API and pipeline | `ai_service/backend/api.py` (`/generate`, `process_lesson`)                                 |
-| AI service config           | `ai_service/backend/config.py`                                                              |
-| Avatar rendering            | `ai_service/backend/avatar_service.py`                                                      |
-| Subtitles and voices        | `ai_service/backend/subtitles.py`, `ai_service/backend/voices.py`                           |
+| Area                        | File                                                                                                  |
+| --------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Trigger and orchestration   | `frontend/src/pages/LearningPage.jsx` (generation effect, `publishVideo`, `saveLessonData`)           |
+| Submit request              | `frontend/src/service/aiService.js` (`getAIVideo`)                                                    |
+| Polling, timeouts, errors   | `frontend/src/service/aiGeneration.js`                                                                |
+| API client and 401 handling | `frontend/src/lib/api.js`                                                                             |
+| Voice picker                | `frontend/src/components/learning/VoiceoverDialog.jsx`                                                |
+| AI routes                   | `backend/routes/aiRoutes.js`                                                                          |
+| Validation schema           | `backend/schemas/aiSchema.js`                                                                         |
+| Auth and rate limiting      | `backend/middleware/authMiddleware.js`, `backend/middleware/rateLimiter.js`                           |
+| Queue and worker            | `backend/queues/videoQueue.js`                                                                        |
+| Job and cache model         | `backend/models/AIVideo.js`                                                                           |
+| Progress persistence        | `backend/controllers/userController.js` (`updateCourseProgress`)                                      |
+| AI service API and pipeline | `ai_service/backend/api/v1/endpoints/lessons.py` and `ai_service/backend/services/lesson_pipeline.py` |
+| AI service config           | `ai_service/backend/config.py`                                                                        |
+| Avatar rendering            | `ai_service/backend/avatar_service.py`                                                                |
+| Subtitles and voices        | `ai_service/backend/subtitles.py`, `ai_service/backend/voices.py`                                     |
 
 ## 12. Important implementation caveats
 
@@ -555,4 +554,4 @@ The generated AIVideo record is shared across learners for the same course, less
 
 ### Caveat 7: Optional voice parameters
 
-The AI service supports additional voice parameters such as `voice_id`, `speech_rate` and `speech_pitch`, but the current frontend request and backend worker do not forward these parameters.
+The AI service supports additional voice parameters such as `voice_id`, `speech_rate` and `speech_pitch`, and the worker forwards them. Default requests retain the original empty voice key.

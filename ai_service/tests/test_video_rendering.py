@@ -206,3 +206,24 @@ async def test_ai_disclosure_watermark_failure_removes_undisclosed_video(
     assert not video_path.exists()
     assert not Path(f"{video_path}.disclosure.png").exists()
     assert not Path(f"{video_path}.disclosed.mp4").exists()
+
+
+@pytest.mark.asyncio
+async def test_ffmpeg_timeout_reaps_encoder(monkeypatch):
+    import asyncio
+    from backend.services import media_processor
+
+    process = MagicMock(returncode=None)
+
+    async def stall_until_killed():
+        if not process.kill.called:
+            await asyncio.sleep(10)
+        return b"", b""
+
+    process.communicate = AsyncMock(side_effect=stall_until_killed)
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", AsyncMock(return_value=process))
+    monkeypatch.setattr(media_processor, "FFMPEG_TIMEOUT_SECONDS", 0.01)
+    with pytest.raises(TimeoutError):
+        await media_processor.run_ffmpeg_command(["ffmpeg"])
+    process.kill.assert_called_once_with()
+    assert process.communicate.await_count == 2

@@ -294,25 +294,22 @@ async def process_lesson(data: LessonRequest, base_filename: str) -> None:
                 "build_avatar_normalization_args",
                 media_processor.build_avatar_normalization_args,
             )
-            normalize_process = await eff_asyncio.create_subprocess_exec(
-                *norm_args_fn(avatar_download, final_video),
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-            )
-            _normalize_stdout, normalize_stderr = (
-                await normalize_process.communicate()
-            )
             try:
-                if eff_os.path.exists(avatar_download):
-                    eff_os.remove(avatar_download)
-            except OSError as cleanup_error:
-                log_event(
-                    "WARN",
-                    "Avatar source cleanup failed",
-                    error=short_error(cleanup_error),
+                code, diagnostics = await media_processor.run_ffmpeg_command(
+                    norm_args_fn(avatar_download, final_video)
                 )
-            if normalize_process.returncode != 0:
-                raise RuntimeError(normalize_stderr.decode(errors="replace"))
+                if code:
+                    raise RuntimeError(diagnostics)
+            finally:
+                try:
+                    if eff_os.path.exists(avatar_download):
+                        eff_os.remove(avatar_download)
+                except OSError as cleanup_error:
+                    log_event(
+                        "WARN",
+                        "Avatar source cleanup failed",
+                        error=short_error(cleanup_error),
+                    )
             if not eff_os.path.exists(final_video):
                 raise RuntimeError(
                     "Avatar normalization completed without an output video"
@@ -427,7 +424,7 @@ async def process_lesson(data: LessonRequest, base_filename: str) -> None:
         cloudinary_url = None
         try:
             log_event("RUN", "Uploading lesson video")
-            upload_result = cloudinary_mod.uploader.upload(
+            upload_result = await asyncio.to_thread(cloudinary_mod.uploader.upload,
                 final_video,
                 resource_type="video",
                 folder="ai_mentor/videos",
@@ -452,20 +449,20 @@ async def process_lesson(data: LessonRequest, base_filename: str) -> None:
 
         if vtt_path and srt_path:
             try:
-                vtt_url = cloudinary_mod.uploader.upload(
+                vtt_url = (await asyncio.to_thread(cloudinary_mod.uploader.upload,
                     vtt_path,
                     resource_type="raw",
                     folder="ai_mentor/subtitles",
                     public_id=f"{base_filename}.vtt",
                     overwrite=True,
-                ).get("secure_url")
-                srt_url = cloudinary_mod.uploader.upload(
+                )).get("secure_url")
+                srt_url = (await asyncio.to_thread(cloudinary_mod.uploader.upload,
                     srt_path,
                     resource_type="raw",
                     folder="ai_mentor/subtitles",
                     public_id=f"{base_filename}.srt",
                     overwrite=True,
-                ).get("secure_url")
+                )).get("secure_url")
                 log_event("OK", "Subtitle files uploaded")
             except Exception as sub_up_err:
                 log_event(
