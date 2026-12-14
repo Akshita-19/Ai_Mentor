@@ -97,24 +97,42 @@ python -m pip install -r ai_service/backend/requirements-dev.txt
 
 Create `ai_service/backend/.env` from `ai_service/backend/.env.example`.
 
-| Variable                | Requirement                                     | Behavior when unavailable                                                            |
-| ----------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `GEMINI_API_KEY`        | Required                                        | Setup and AI startup fail with a clear error                                         |     |
-| `GROQ_API_KEY`          | Optional                                        | Groq fallback is disabled                                                            |
-| `CLOUDINARY_CLOUD_NAME` | Optional as part of the complete Cloudinary set | Cloud delivery is disabled when the set is incomplete                                |
-| `CLOUDINARY_API_KEY`    | Optional as part of the complete Cloudinary set | Cloud delivery is disabled when the set is incomplete                                |
-| `CLOUDINARY_API_SECRET` | Optional as part of the complete Cloudinary set | Cloud delivery is disabled when the set is incomplete                                |
-| `DID_API_KEY`           | Optional                                        | D-ID avatar rendering is unavailable                                                 |
-| `DID_API_URL`           | Optional                                        | Uses the service default when omitted                                                |
-| `DID_SOURCE_URL`        | Optional                                        | D-ID rendering falls back to the local FFmpeg renderer                               |
-| `AI_SERVICE_LOG_LEVEL`  | Optional                                        | Uses `INFO` by default; supports `DEBUG`, `INFO`, `WARNING`, `ERROR`, and `CRITICAL` |
-| `LLM_TIMEOUT_SECONDS`   | Optional                                        | Sets the LLM call timeout in seconds; defaults to `60` when omitted                  |
-| `GEMINI_MODEL`          | Optional                                        | Uses `gemini-2.5-flash` by default for general Gemini generation                     |
-| `GEMINI_EXPLAIN_MODEL`  | Optional                                        | Uses `gemini-3.8-flash` by default for Gemini code explanations                      |
-| `GROQ_MODEL`            | Optional                                        | Uses `llama-3.3-70b-versatile` by default for general Groq generation                |
-| `GROQ_EXPLAIN_MODEL`    | Optional                                        | Uses `openai/gpt-oss-120b` by default for Groq code explanations                     |
+| Variable                            | Requirement                                     | Behavior when unavailable                                                                                                                                                   |
+| ----------------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GEMINI_API_KEY`                    | Required                                        | Setup and AI startup fail with a clear error                                                                                                                                |     |
+| `GROQ_API_KEY`                      | Optional                                        | Groq fallback is disabled                                                                                                                                                   |
+| `CLOUDINARY_CLOUD_NAME`             | Optional as part of the complete Cloudinary set | Cloud delivery is disabled when the set is incomplete                                                                                                                       |
+| `CLOUDINARY_API_KEY`                | Optional as part of the complete Cloudinary set | Cloud delivery is disabled when the set is incomplete                                                                                                                       |
+| `CLOUDINARY_API_SECRET`             | Optional as part of the complete Cloudinary set | Cloud delivery is disabled when the set is incomplete                                                                                                                       |
+| `DID_API_KEY`                       | Optional                                        | D-ID avatar rendering is unavailable                                                                                                                                        |
+| `DID_API_URL`                       | Optional                                        | Uses the service default when omitted                                                                                                                                       |
+| `DID_SOURCE_URL`                    | Optional                                        | D-ID rendering falls back to the local FFmpeg renderer                                                                                                                      |
+| `MAX_AVATAR_DOWNLOAD_BYTES`         | Optional                                        | Maximum avatar video download size in bytes; defaults to `104857600` (100 MB)                                                                                               |
+| `AI_SERVICE_LOG_LEVEL`              | Optional                                        | Uses `INFO` by default; supports `DEBUG`, `INFO`, `WARNING`, `ERROR`, and `CRITICAL`                                                                                        |
+| `LLM_TIMEOUT_SECONDS`               | Optional                                        | Sets the LLM call timeout in seconds; defaults to `60` when omitted                                                                                                         |
+| `JOB_SHUTDOWN_GRACE_PERIOD_SECONDS` | Optional (default: `30`)                        | Maximum time in seconds to allow active generation jobs to finish during shutdown. Accepts finite non-negative numbers; invalid values cause startup configuration to fail. |
+| `GEMINI_MODEL`                      | Optional                                        | Uses `gemini-2.5-flash` by default for general Gemini generation                                                                                                            |
+| `GEMINI_EXPLAIN_MODEL`              | Optional                                        | Uses `gemini-3.8-flash` by default for Gemini code explanations                                                                                                             |
+| `GROQ_MODEL`                        | Optional                                        | Uses `llama-3.3-70b-versatile` by default for general Groq generation                                                                                                       |
+| `GROQ_EXPLAIN_MODEL`                | Optional                                        | Uses `openai/gpt-oss-120b` by default for Groq code explanations                                                                                                            |
 
 Setup output reports only variable names and `<configured>` markers. Do not commit `.env` files or share credential values.
+
+During shutdown, the service waits for active generation jobs until the configured grace period expires. Jobs still queued or processing after the deadline are marked as failed with the `shutdown_timeout` failure code, and their generation-cache entries are removed. Jobs that finish within the grace period retain their final status. Setting the value to `0` disables the waiting period.
+
+### Browser origins
+
+`CORS_ALLOWED_ORIGINS` defaults to `http://localhost:5173,http://localhost:5174` for local development.
+In production, replace the defaults with the exact frontend origins, for example
+`CORS_ALLOWED_ORIGINS=https://learn.example,https://admin.example`.
+Set the variable to an empty string to disable cross-origin browser access.
+
+Each entry must be an HTTP or HTTPS origin with an optional port. A trailing slash is accepted.
+Wildcards, user information, paths, queries and fragments prevent startup.
+
+The service allows cross-origin `GET`, `POST` and `HEAD` requests with `Authorization` and `Content-Type`.
+Cross-origin cookies are disabled. Protected endpoints still require OAuth2 bearer tokens.
+Keep service keys on the server.
 
 ### Celebrity source videos
 
@@ -167,6 +185,49 @@ For direct debugging only, the underlying entry point is `ai_service/backend/gra
 Use the running service's FastAPI documentation for the current request and response schemas.
 
 The authenticated user API also exposes `POST /api/ai/chunk-text`, which proxies document text to the AI service and returns chunk metadata for testing. This preview endpoint does not save documents or create embeddings.
+
+### Generated Video and Transcript Streaming
+
+The FastAPI service provides two routes for accessing generated media files.
+
+| Method | Route                           | Description                                                   |
+| ------ | ------------------------------- | ------------------------------------------------------------- |
+| GET    | `/video-stream/{filename}`      | Serves generated videos and locally available subtitle files. |
+| GET    | `/transcript-stream/{filename}` | Serves generated transcript text files.                       |
+
+#### Video Streaming
+
+The `/video-stream` route serves files from the video output directory. Generated videos are uploaded to Cloudinary when cloud delivery is available. If the upload fails, the local video remains available through this route.
+
+#### Transcript Streaming
+
+The `/transcript-stream` route serves generated transcript files from the text output directory. Transcript files are retained by the generation pipeline and can be accessed through this route when available locally.
+
+#### Authentication
+
+Both routes are protected by the FastAPI OAuth2 middleware.
+
+- Requests require an `Authorization: Bearer <access-token>` header.
+- The required scope defaults to `ai:access`.
+- Missing or invalid tokens return HTTP 401.
+- Tokens without the required scope return HTTP 403.
+
+#### File Availability and Missing Files
+
+- The requested file must exist in the corresponding output directory.
+- If a file is unavailable, the route returns HTTP 404.
+- Local video files may be removed after successful Cloudinary upload.
+- Transcript files are retained by the current generation pipeline.
+
+#### Temporary File Lifecycle and Cleanup
+
+Generated media is stored locally during processing.
+
+- Transcript text files are retained.
+- Audio files are removed after successful video upload.
+- Local video files are removed after successful video upload.
+- Subtitle files are removed individually after successful upload.
+- If video upload fails, local media files are retained for fallback delivery.
 
 ### Filtering voices
 

@@ -2,51 +2,8 @@ import { User, Course, CommunityPost, Report } from "../models/index.js";
 import { sequelize } from "../config/db.js";
 import { sendServerError } from "../utils/apiError.js";
 import { buildPaginationMeta, parseReportQuery } from "../utils/reportQuery.js";
+
 const COMMUNITY_REPORT_STATUSES = ["pending", "resolved", "rejected", "dismissed"];
-
-const ensureReportSeed = async () => {
-  // Never seed sample/test data outside of development.
-  if (process.env.NODE_ENV === "production" || process.env.NODE_ENV === "test") return;
-  try {
-    await CommunityPost.sync();
-    await Report.sync();
-
-    if ((await Report.count()) > 0) return;
-    let users = await User.findAll({ limit: 2 });
-    if (users.length < 2) {
-      users = await User.bulkCreate([
-        { name: "John Reporter", email: "john@example.com", role: "user" },
-        { name: "Alice Author", email: "alice@example.com", role: "user" },
-      ]);
-    }
-    let post = await CommunityPost.findOne();
-    if (!post) {
-      post = await CommunityPost.create({
-        content: "This is a suspicious community post that might get reported.",
-        userId: users[1].id,
-      });
-    }
-    await Report.bulkCreate([
-      {
-        reporterId: users[0].id,
-        postId: post.id,
-        reason: "spam",
-        description: "This looks like a spam message to me.",
-        status: "pending",
-      },
-      {
-        reporterId: users[0].id,
-        postId: post.id,
-        reason: "inappropriate",
-        description: "The language used here is not suitable for the platform.",
-        status: "resolved",
-      },
-    ]);
-    console.log("✅ Reports seeded successfully!");
-  } catch (error) {
-    console.error("SEED REPORTS ERROR:", error.message);
-  }
-};
 
 export const getAllEnrollments = async (req, res) => {
   try {
@@ -195,7 +152,6 @@ export const getAllReports = async (req, res) => {
       });
     }
 
-    await ensureReportSeed();
     const { count, rows } = await Report.findAndCountAll({
       where: parsed.where,
       include: [
