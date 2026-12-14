@@ -1,6 +1,8 @@
 import logging
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 import backend.graceful_server as graceful_server
 from backend.utils.logging_utils import configure_logging
 
@@ -17,7 +19,8 @@ def test_configure_logging_respects_env_level(monkeypatch):
     )
 
 
-def test_graceful_server_main_configures_logging_and_starts_server():
+def test_graceful_server_main_configures_logging_and_starts_server(monkeypatch):
+    monkeypatch.delenv("AI_SERVICE_PORT", raising=False)
     mock_server_instance = MagicMock()
 
     with (
@@ -46,3 +49,19 @@ def test_unrecognized_level_falls_back_to_info(monkeypatch):
     with patch("backend.utils.logging_utils.logging.basicConfig") as basic:
         configure_logging()
     assert basic.call_args.kwargs["level"] == logging.INFO
+
+
+def test_ctrl_c_finishes_cleanly_on_the_configured_port(monkeypatch):
+    monkeypatch.setenv("AI_SERVICE_PORT", "56800")
+    with patch.object(graceful_server, "GracefulServer") as server:
+        server.return_value.run.side_effect = KeyboardInterrupt
+        graceful_server.main()
+        assert server.call_args.args[0].port == 56800
+        server.return_value.run.assert_called_once()
+
+
+def test_server_startup_errors_propagate():
+    with patch.object(graceful_server, "GracefulServer") as server:
+        server.return_value.run.side_effect = RuntimeError("startup error")
+        with pytest.raises(RuntimeError, match="startup error"):
+            graceful_server.main()

@@ -6,7 +6,7 @@ import Preference from "../models/Preference.js";
 import { AppError, forwardError } from "../utils/error.js";
 import { detectIntent } from "../services/intentService.js";
 import { normalizeHistory } from "../services/chatHistory.js";
-import { detectNavigation } from "../services/navigationService.js";
+
 import buildLogger from "../utils/logger.js";
 
 const log = buildLogger("CHAT");
@@ -220,12 +220,6 @@ export const chatWithAssistant = async (req, res, next) => {
         completedCount: completedLessons,
         courseProgress,
       });
-    }
-
-    const detectedRoute = detectNavigation(message);
-
-    if (detectedRoute) {
-      return localizedReply(res, "take_you_there", {}, { route: detectedRoute });
     }
 
     const context = buildUserContext(user, preferences);

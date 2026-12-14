@@ -1,4 +1,4 @@
-import { getAccessToken } from "../utils/oauthClient.js";
+import { getAIServiceHeaders } from "../../shared/server/ai-client.mjs";
 import buildLogger from "../utils/logger.js";
 
 const logger = buildLogger("ASSISTANT_AI");
@@ -25,13 +25,11 @@ export const askAssistantAI = async ({
   }
 
   try {
-    const accessToken = process.env.OAUTH_TOKEN_URL ? await getAccessToken() : null;
     const response = await fetch(`${url.replace(/\/+$/, "")}/assistant/chat`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-service-key": key,
-        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        ...(await getAIServiceHeaders(key)),
       },
       body: JSON.stringify({
         message,

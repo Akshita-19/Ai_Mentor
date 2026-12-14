@@ -57,6 +57,10 @@ GEMINI_EXPLAIN_MODEL = get_model_config(
 AI_SERVICE_KEY = os.getenv("AI_SERVICE_KEY")
 
 # LLM call timeout in seconds
+FFMPEG_TIMEOUT_SECONDS = int(os.getenv("FFMPEG_TIMEOUT_SECONDS", "300"))
+if FFMPEG_TIMEOUT_SECONDS < 1:
+    raise ValueError("FFMPEG_TIMEOUT_SECONDS must be positive")
+
 LLM_TIMEOUT_SECONDS = int(os.getenv("LLM_TIMEOUT_SECONDS", "60") or "60")
 # Grace period for active jobs during service shutdown
 try:
