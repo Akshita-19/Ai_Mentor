@@ -160,16 +160,6 @@ function title() {
   if (mode === "ai") return "AI MENTOR | AI SERVICE";
   return `AI MENTOR | ${services[selected[0]].group.replace(" APPLICATION", "")} ${services[selected[0]].label}`;
 }
-function statusWord(status) {
-  return {
-    starting: "STARTING",
-    checking: "CHECKING",
-    waiting: "WAITING",
-    restarting: "RESTARTING",
-    failed: "FAILED",
-    idle: "IDLE",
-  }[status];
-}
 function markPhase(key, name, event = "start") {
   const phases = state[key].phases;
   const now = Date.now();
@@ -252,7 +242,7 @@ function serviceRow(key, statusColor) {
   const data = state[key];
   const mark = lattice(data.status).padEnd(10);
   const role = service.label.padEnd(4);
-  const status = statusWord(data.status).padEnd(10);
+  const status = data.status.toUpperCase().padEnd(10);
   const detail = data.detail.slice(0, 28).padEnd(28);
   return `  ${mark} ${service.color}${role}${C.reset} ${statusColor}${status}${C.reset}${detail}${C.dim}${timingLabel(key).padStart(16)}${C.reset}`;
 }
