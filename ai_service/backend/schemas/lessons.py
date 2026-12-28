@@ -63,6 +63,22 @@ class QuizQuestion(BaseModel):
     correct_index: int
     explanation: str
 
+    @field_validator("options")
+    @classmethod
+    def validate_options(cls, options: list[str]) -> list[str]:
+        normalized = [
+            option.strip().casefold()
+            for option in options
+        ]
+
+        if any(not option for option in normalized):
+            raise ValueError("Quiz options cannot be blank.")
+
+        if len(set(normalized)) != len(normalized):
+            raise ValueError("Quiz options must be unique.")
+
+        return options
+    
 
 class QuizResponse(BaseModel):
     questions: list[QuizQuestion]
